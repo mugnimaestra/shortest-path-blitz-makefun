@@ -12,14 +12,13 @@ Exact Python 3.13 single-source shortest path solver for directed graphs with no
 python3.13 main.py
 ```
 
-`main.py` imports the solver from `_sp.py`. `__pycache__/_sp.cpython-313.pyc` is the checked-hash
-bytecode of `_sp.py` (PEP 552), so the grader's read-only run skips the compile. Python checks the
-pyc against the hash of `_sp.py` and compiles the source instead when they differ.
-Rebuild it after every edit to `_sp.py`:
+`main.py` reads the case and answers `M = 0` itself. It then imports only the solver tier the case
+needs, so a run compiles only that tier:
 
-```sh
-python3.13 -c "import py_compile as p; p.compile('_sp.py', cfile='__pycache__/_sp.cpython-313.pyc', invalidation_mode=p.PycInvalidationMode.CHECKED_HASH, doraise=True)"
-```
+- `_pairs.py`: few distinct query pairs repeated many times (bidirectional Dijkstra per pair).
+- `_dial.py`: at most 8 sources and every weight at most 127 (128-bucket Dial).
+- `_few.py`: at most 8 sources, any weights (Dijkstra that reuses an earlier source's tight edges).
+- `_many.py`: more than 8 sources (Dijkstra per source that stops at its last target).
 
 ---
 
