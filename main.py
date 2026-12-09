@@ -1,5 +1,130 @@
+import gc
 import posix
 import sys
+
+gc.disable()
+
+
+def _solve_few(n: int, adj: list[list[int]], qs: list[int], qt: list[int], srcs: list[int]) -> bytes:
+    from _heapq import heappop, heappush
+
+    INF = 1 << 75
+    pop = heappop
+    push = heappush
+    _len = len
+
+    step = n >> 7 or 1
+    low = 0
+    tot = 0
+    for a in adj[::step]:
+        tot += 1
+        if _len(a) <= 1:
+            low += 1
+    use_deg1 = low * 16 >= tot
+
+    d_by_s: list[list[int] | None] = [None] * n
+    prev_dists: list[list[int]] = []
+    for s in srcs:
+        d_arr = [INF] * n
+        d_arr[s] = s
+        if not adj[s]:
+            d_by_s[s] = d_arr
+            continue
+
+        d0 = None
+        best_d0s = INF
+        for pd in prev_dists:
+            pds = pd[s]
+            if pds < best_d0s:
+                best_d0s = pds
+                d0 = pd
+
+        heap: list[int] | None = None
+        if d0 is not None:
+            d0s = best_d0s - s
+            for e in adj[s]:
+                if d0s + e == d0[e & 32767]:
+                    in_tight = bytearray(n)
+                    in_tight[s] = 1
+                    stack = [s]
+                    sa = stack.append
+                    b_edges: list[int] = []
+                    ba = b_edges.append
+                    while stack:
+                        u = stack.pop()
+                        d0u = d0[u] - u
+                        for e2 in adj[u]:
+                            t = d0u + e2
+                            v = e2 & 32767
+                            if t == d0[v]:
+                                if not in_tight[v]:
+                                    in_tight[v] = 1
+                                    d_arr[v] = t - d0s
+                                    sa(v)
+                            else:
+                                ba(t)
+                    heap = []
+                    for t in b_edges:
+                        v = t & 32767
+                        if not in_tight[v]:
+                            nx = t - d0s
+                            if nx < d_arr[v]:
+                                d_arr[v] = nx
+                                if adj[v]:
+                                    push(heap, nx)
+                    break
+        if heap is None:
+            heap = [s]
+
+        if use_deg1:
+            while heap:
+                x = pop(heap)
+                u = x & 32767
+                if x != d_arr[u]:
+                    continue
+                du = x - u
+                for e in adj[u]:
+                    nx = du + e
+                    v = e & 32767
+                    if nx < d_arr[v]:
+                        d_arr[v] = nx
+                        av = adj[v]
+                        lv = _len(av)
+                        if lv > 1:
+                            push(heap, nx)
+                        elif lv:
+                            while True:
+                                e2 = av[0]
+                                nx = nx - v + e2
+                                v = e2 & 32767
+                                if nx >= d_arr[v]:
+                                    break
+                                d_arr[v] = nx
+                                av = adj[v]
+                                lv = _len(av)
+                                if lv != 1:
+                                    if lv:
+                                        push(heap, nx)
+                                    break
+        else:
+            while heap:
+                x = pop(heap)
+                u = x & 32767
+                if x != d_arr[u]:
+                    continue
+                du = x - u
+                for e in adj[u]:
+                    nx = du + e
+                    v = e & 32767
+                    if nx < d_arr[v]:
+                        d_arr[v] = nx
+                        push(heap, nx)
+
+        d_by_s[s] = d_arr
+        prev_dists.append(d_arr)
+
+    vals = map(list.__getitem__, map(d_by_s.__getitem__, qs), qt)
+    return ("\n".join(["-1" if d == INF else str(d >> 15) for d in vals]) + "\n").encode()
 
 
 def _write(name: str, data: bytes) -> None:
@@ -35,11 +160,9 @@ def main() -> None:
         _write(out_name, b"\n".join([b"0" if s == t else b"-1" for s, t in zip(toks_b[::2], toks_b[1::2])]) + b"\n")
         return
 
-    # Each solver tier is its own module, so a run compiles only the tier it uses.
-    sys.dont_write_bytecode = True  # the entry dir is read-only when graded
-    sys.path.insert(0, __file__.rpartition("/")[0])  # -P keeps the entry dir off sys.path
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, __file__.rpartition("/")[0])
 
-    # O(1) probe on query tail to catch repeated-pair workloads without converting all Q tokens
     if q >= 512:
         tail_lines = raw[-2048:].splitlines()[1:]
         if len(tail_lines) >= 64 and len(set(tail_lines)) <= 48:
@@ -50,35 +173,45 @@ def main() -> None:
                 _write(out_name, out)
                 return
 
-    from _collections import deque
-    from _operator import lshift, or_
-    from itertools import repeat
+    import _json
+    from itertools import islice
 
-    toks = list(map(int, raw.split()))
+    class _JsonCtx:
+        strict = False
+        object_hook = None
+        object_pairs_hook = None
+        parse_float = float
+        parse_int = int
+        parse_constant = None
+
+    s = "[" + raw.strip().translate(bytes.maketrans(b" \n\t\r", b",,, ")).decode("ascii") + "]"
+    try:
+        toks, end = _json.make_scanner(_JsonCtx())(s, 0)
+        if end != len(s):
+            toks = list(map(int, raw.split()))
+    except (ValueError, StopIteration):
+        toks = list(map(int, raw.split()))
     q_start = 3 + 3 * m
-    adj = list(map(list, repeat((), n)))
+    adj: list[list[int]] = [[] for _ in range(n)]
     ws = toks[5:q_start:3]
-    deque(
-        map(
-            list.append,
-            map(adj.__getitem__, toks[3:q_start:3]),
-            map(or_, map(lshift, ws, repeat(15)), toks[4:q_start:3]),
-        ),
-        0,
-    )
+    for u, v, w in zip(islice(toks, 3, q_start, 3), islice(toks, 4, q_start, 3), ws):
+        adj[u].append((w << 15) | v)
     qs = toks[q_start::2]
     qt = toks[q_start + 1 :: 2]
     srcs = list(dict.fromkeys(qs))
 
     if len(srcs) > 8:
         from _many import solve
-    elif max(ws[:64]) <= 127 and max(ws) <= 127:  # the 64-weight probe skips the full max on big weights
+
+        _write(out_name, solve(n, adj, qs, qt, srcs))
+    elif max(ws[:64]) <= 127 and max(ws) <= 127:
         from _dial import solve
+
+        _write(out_name, solve(n, adj, qs, qt, srcs))
     else:
-        from _few import solve
-    _write(out_name, solve(n, adj, qs, qt, srcs))
+        _write(out_name, _solve_few(n, adj, qs, qt, srcs))
 
 
 if __name__ == "__main__":
     main()
-    posix._exit(0)  # skip interpreter teardown; the output is already written unbuffered
+    posix._exit(0)

@@ -84,7 +84,7 @@ def _bidir_pair(
 def solve(raw: bytes, n: int, m: int) -> bytes | None:
     INF = 1 << 75
     lines = raw.splitlines()
-    q_lines = lines[1 + m :]
+    q_lines = lines[1 + m : 1 + m + int(lines[0].split()[2])]
     uniq_lines = set(q_lines)
     if len(uniq_lines) > 64:
         return None

@@ -46,7 +46,8 @@ def solve(n: int, adj: list[list[int]], qs: list[int], qt: list[int], srcs: list
                         if dv == INF:
                             t_append(v)
                         d_arr[v] = nx
-                        push(heap, nx)
+                        if adj[v] or v == tgt:
+                            push(heap, nx)
             dv = d_arr[tgt]
             ans[qidxs[0]] = "-1" if dv == INF else str(dv >> 15)
         else:
@@ -70,7 +71,8 @@ def solve(n: int, adj: list[list[int]], qs: list[int], qt: list[int], srcs: list
                         if dv == INF:
                             t_append(v)
                         d_arr[v] = nx
-                        push(heap, nx)
+                        if adj[v] or v in tgts:
+                            push(heap, nx)
             for idx in qidxs:
                 dv = d_arr[qt[idx]]
                 ans[idx] = "-1" if dv == INF else str(dv >> 15)
