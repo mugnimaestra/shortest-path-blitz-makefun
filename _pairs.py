@@ -13,7 +13,7 @@ class _JsonCtx:
     parse_constant = None
 
 
-def _bidir_pair(adj, rev, s, t, df, db, inf):
+def _bidir_pair(adj, rev, s, t, df, db):
     if s == t:
         return 0
     if not adj[s] or not rev[t]:
@@ -26,13 +26,13 @@ def _bidir_pair(adj, rev, s, t, df, db, inf):
     db[t] = t
     hf = [s]
     hb = [t]
-    best_sh = inf
+    best_sh = None
     pop = heappop
     push = heappush
     _len = len
 
     while hf and hb:
-        if (hf[0] & ~32767) + (hb[0] & ~32767) >= best_sh:
+        if best_sh is not None and (hf[0] & ~32767) + (hb[0] & ~32767) >= best_sh:
             break
         if _len(hf) <= _len(hb):
             x = pop(hf)
@@ -40,21 +40,22 @@ def _bidir_pair(adj, rev, s, t, df, db, inf):
             if x != df[u]:
                 continue
             du = x - u
-            if du >= best_sh:
+            if best_sh is not None and du >= best_sh:
                 break
             for e in adj[u]:
                 nx = du + e
                 v = e & 32767
                 dv = df[v]
-                if nx < dv:
-                    if dv == inf:
+                if dv is None or nx < dv:
+                    if dv is None:
                         tf_app(v)
                     df[v] = nx
-                    push(hf, nx)
+                    if adj[v]:
+                        push(hf, nx)
                     bv = db[v]
-                    if bv != inf:
+                    if bv is not None:
                         cand = (nx - v) + (bv - v)
-                        if cand < best_sh:
+                        if best_sh is None or cand < best_sh:
                             best_sh = cand
         else:
             x = pop(hb)
@@ -62,33 +63,33 @@ def _bidir_pair(adj, rev, s, t, df, db, inf):
             if x != db[u]:
                 continue
             du = x - u
-            if du >= best_sh:
+            if best_sh is not None and du >= best_sh:
                 break
             for e in rev[u]:
                 nx = du + e
                 v = e & 32767
                 dv = db[v]
-                if nx < dv:
-                    if dv == inf:
+                if dv is None or nx < dv:
+                    if dv is None:
                         tb_app(v)
                     db[v] = nx
-                    push(hb, nx)
+                    if rev[v]:
+                        push(hb, nx)
                     fv = df[v]
-                    if fv != inf:
+                    if fv is not None:
                         cand = (nx - v) + (fv - v)
-                        if cand < best_sh:
+                        if best_sh is None or cand < best_sh:
                             best_sh = cand
     for v in tf:
-        df[v] = inf
+        df[v] = None
     for v in tb:
-        db[v] = inf
-    return -1 if best_sh == inf else best_sh >> 15
+        db[v] = None
+    return -1 if best_sh is None else best_sh >> 15
 
 
 def solve(raw, n, m):
     import _json
 
-    INF = 1 << 75
     lines = raw.splitlines()
     q_lines = lines[1 + m : 1 + m + int(lines[0].split()[2])]
     uniq_lines = set(q_lines)
@@ -96,7 +97,7 @@ def solve(raw, n, m):
         return None
     trans = bytes.maketrans(b" \t\r", b",  ")
     eb = b",".join(lines[1 : 1 + m])
-    s = "[" + eb.translate(trans).decode("ascii") + "]"
+    s = "[" + eb.translate(trans).decode("latin1") + "]"
     try:
         edge_toks, end = _json.make_scanner(_JsonCtx())(s, 0)
         if end != len(s):
@@ -110,11 +111,11 @@ def solve(raw, n, m):
     w_sh = list(map(lshift, edge_toks[2::3], repeat(15)))
     deque(map(list.append, map(adj.__getitem__, us_l), map(or_, w_sh, vs_l)), 0)
     deque(map(list.append, map(rev.__getitem__, vs_l), map(or_, w_sh, us_l)), 0)
-    df = [INF] * n
-    db = [INF] * n
+    df = [None] * n
+    db = [None] * n
     cache = {}
     for line in uniq_lines:
         sb, tb = line.split()
-        ans_i = _bidir_pair(adj, rev, int(sb), int(tb), df, db, INF)
+        ans_i = _bidir_pair(adj, rev, int(sb), int(tb), df, db)
         cache[line] = str(ans_i).encode()
     return b"\n".join(map(cache.__getitem__, q_lines)) + b"\n"

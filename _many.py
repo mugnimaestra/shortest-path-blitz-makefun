@@ -2,7 +2,6 @@ from _heapq import heappop, heappush, heappushpop
 
 
 def solve(n, adj, qs, qt, srcs):
-    INF = 1 << 75
     pop, push, pushpop = heappop, heappush, heappushpop
     ans = ["0"] * len(qs)
     by_s = {}
@@ -14,7 +13,7 @@ def solve(n, adj, qs, qt, srcs):
             else:
                 lst.append(i)
 
-    d = [INF] * n
+    d = [None] * n
     touched = []
     ta = touched.append
     for s, qidxs in by_s.items():
@@ -39,12 +38,15 @@ def solve(n, adj, qs, qt, srcs):
                         nx = x + e
                         v = nx & 32767
                         dv = d[v]
-                        if nx < dv:
-                            if dv == INF:
+                        if dv is None or nx < dv:
+                            if dv is None:
                                 ta(v)
                             d[v] = nx
                             if adj[v] or v == tgt:
                                 if pend is None:
+                                    pend = nx
+                                elif nx < pend:
+                                    push(heap, pend)
                                     pend = nx
                                 else:
                                     push(heap, nx)
@@ -55,7 +57,7 @@ def solve(n, adj, qs, qt, srcs):
                     break
                 x = pop(heap)
             dv = d[tgt]
-            ans[qidxs[0]] = "-1" if dv == INF else str(dv >> 15)
+            ans[qidxs[0]] = "-1" if dv is None else str(dv >> 15)
         else:
             tgts = {qt[idx] for idx in qidxs}
             rem = len(tgts)
@@ -71,12 +73,15 @@ def solve(n, adj, qs, qt, srcs):
                         nx = x + e
                         v = nx & 32767
                         dv = d[v]
-                        if nx < dv:
-                            if dv == INF:
+                        if dv is None or nx < dv:
+                            if dv is None:
                                 ta(v)
                             d[v] = nx
                             if adj[v] or v in tgts:
                                 if pend is None:
+                                    pend = nx
+                                elif nx < pend:
+                                    push(heap, pend)
                                     pend = nx
                                 else:
                                     push(heap, nx)
@@ -88,7 +93,7 @@ def solve(n, adj, qs, qt, srcs):
                 x = pop(heap)
             for idx in qidxs:
                 dv = d[qt[idx]]
-                ans[idx] = "-1" if dv == INF else str(dv >> 15)
+                ans[idx] = "-1" if dv is None else str(dv >> 15)
         for v in touched:
-            d[v] = INF
+            d[v] = None
     return ("\n".join(ans) + "\n").encode()
