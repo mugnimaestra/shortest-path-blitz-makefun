@@ -19,24 +19,27 @@ def _bidir_pair(
         return -1
     tf = [s]
     tb = [t]
+    tf_app = tf.append
+    tb_app = tb.append
     df[s] = s
     db[t] = t
     hf = [s]
     hb = [t]
-    best = inf
+    best_sh = inf
     pop = heappop
     push = heappush
+    _len = len
 
     while hf and hb:
-        if (hf[0] >> 15) + (hb[0] >> 15) >= best:
+        if (hf[0] & ~32767) + (hb[0] & ~32767) >= best_sh:
             break
-        if len(hf) <= len(hb):
+        if _len(hf) <= _len(hb):
             x = pop(hf)
             u = x & 32767
             if x != df[u]:
                 continue
             du = x - u
-            if (du >> 15) >= best:
+            if du >= best_sh:
                 break
             for e in adj[u]:
                 nx = du + e
@@ -44,21 +47,21 @@ def _bidir_pair(
                 dv = df[v]
                 if nx < dv:
                     if dv == inf:
-                        tf.append(v)
+                        tf_app(v)
                     df[v] = nx
                     push(hf, nx)
                     bv = db[v]
                     if bv != inf:
-                        cand = (nx >> 15) + (bv >> 15)
-                        if cand < best:
-                            best = cand
+                        cand = (nx - v) + (bv - v)
+                        if cand < best_sh:
+                            best_sh = cand
         else:
             x = pop(hb)
             u = x & 32767
             if x != db[u]:
                 continue
             du = x - u
-            if (du >> 15) >= best:
+            if du >= best_sh:
                 break
             for e in rev[u]:
                 nx = du + e
@@ -66,19 +69,19 @@ def _bidir_pair(
                 dv = db[v]
                 if nx < dv:
                     if dv == inf:
-                        tb.append(v)
+                        tb_app(v)
                     db[v] = nx
                     push(hb, nx)
                     fv = df[v]
                     if fv != inf:
-                        cand = (nx >> 15) + (fv >> 15)
-                        if cand < best:
-                            best = cand
+                        cand = (nx - v) + (fv - v)
+                        if cand < best_sh:
+                            best_sh = cand
     for v in tf:
         df[v] = inf
     for v in tb:
         db[v] = inf
-    return -1 if best == inf else best
+    return -1 if best_sh == inf else best_sh >> 15
 
 
 def solve(raw: bytes, n: int, m: int) -> bytes | None:
@@ -89,8 +92,8 @@ def solve(raw: bytes, n: int, m: int) -> bytes | None:
     if len(uniq_lines) > 64:
         return None
     edge_toks = list(map(int, b" ".join(lines[1 : 1 + m]).split()))
-    adj: list[list[int]] = list(map(list, repeat((), n)))
-    rev: list[list[int]] = list(map(list, repeat((), n)))
+    adj: list[list[int]] = [[] for _ in range(n)]
+    rev: list[list[int]] = [[] for _ in range(n)]
     us_l = edge_toks[0::3]
     vs_l = edge_toks[1::3]
     w_sh = list(map(lshift, edge_toks[2::3], repeat(15)))
@@ -103,5 +106,4 @@ def solve(raw: bytes, n: int, m: int) -> bytes | None:
         sb, tb = line.split()
         ans_i = _bidir_pair(adj, rev, int(sb), int(tb), df, db, INF)
         cache[line] = str(ans_i).encode()
-    out_b = b"\n".join(map(cache.__getitem__, q_lines)) + b"\n"
-    return out_b
+    return b"\n".join(map(cache.__getitem__, q_lines)) + b"\n"

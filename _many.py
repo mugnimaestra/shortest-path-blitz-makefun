@@ -1,13 +1,13 @@
 from _heapq import heappop, heappush
 
 
-def solve(n: int, adj: list[list[int]], qs: list[int], qt: list[int], srcs: list[int]) -> bytes:
+def solve(n, adj, qs, qt, srcs):
     INF = 1 << 75
     pop = heappop
     push = heappush
     q = len(qs)
     ans = ["0"] * q
-    by_s: dict[int, list[int]] = {}
+    by_s = {}
     for i, (s, t) in enumerate(zip(qs, qt)):
         if s != t:
             lst = by_s.get(s)
@@ -17,7 +17,7 @@ def solve(n: int, adj: list[list[int]], qs: list[int], qt: list[int], srcs: list
                 lst.append(i)
 
     d_arr = [INF] * n
-    touched: list[int] = []
+    touched = []
     t_append = touched.append
     for s, qidxs in by_s.items():
         if not adj[s]:
