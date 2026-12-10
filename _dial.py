@@ -50,4 +50,4 @@ def solve(n, adj, qs, qt, srcs, max_w=127):
     for s in srcs:
         d_by_s[s] = _dial_run(n, adj, s, nb)
     vals = map(list.__getitem__, map(d_by_s.__getitem__, qs), qt)
-    return ("\n".join(["-1" if d == 268435456 else str(d) for d in vals]) + "\n").encode()
+    return ("\n".join(map(str, vals)).replace("268435456", "-1") + "\n").encode()
