@@ -1,5 +1,5 @@
 def _dial_run(n, adj, s, nb):
-    inf = 268435456  # 1 << 28 > 25000 * 127; stays 1-limb int
+    inf = 268435456
     d_arr = [inf] * n
     d_arr[s] = 0
     if not adj[s]:
@@ -21,13 +21,14 @@ def _dial_run(n, adj, s, nb):
             if d_arr[u] != cur_d:
                 continue
             for e in adj[u]:
-                if e < 32768:
-                    if cur_d < d_arr[e]:
-                        d_arr[e] = cur_d
-                        b_append(e)
+                eu = e + u
+                if eu < 32768:
+                    if cur_d < d_arr[eu]:
+                        d_arr[eu] = cur_d
+                        b_append(eu)
                 else:
-                    v = e & 32767
-                    nd = cur_d + (e >> 15)
+                    v = eu & 32767
+                    nd = cur_d + (eu >> 15)
                     if nd < d_arr[v]:
                         d_arr[v] = nd
                         ni = nd & mask

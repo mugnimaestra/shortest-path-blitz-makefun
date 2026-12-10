@@ -4,15 +4,16 @@ from _operator import lshift, or_
 from itertools import repeat
 
 
-def _bidir_pair(
-    adj: list[list[int]],
-    rev: list[list[int]],
-    s: int,
-    t: int,
-    df: list[int],
-    db: list[int],
-    inf: int,
-) -> int:
+class _JsonCtx:
+    strict = False
+    object_hook = None
+    object_pairs_hook = None
+    parse_float = float
+    parse_int = int
+    parse_constant = None
+
+
+def _bidir_pair(adj, rev, s, t, df, db, inf):
     if s == t:
         return 0
     if not adj[s] or not rev[t]:
@@ -84,16 +85,26 @@ def _bidir_pair(
     return -1 if best_sh == inf else best_sh >> 15
 
 
-def solve(raw: bytes, n: int, m: int) -> bytes | None:
+def solve(raw, n, m):
+    import _json
+
     INF = 1 << 75
     lines = raw.splitlines()
     q_lines = lines[1 + m : 1 + m + int(lines[0].split()[2])]
     uniq_lines = set(q_lines)
     if len(uniq_lines) > 64:
         return None
-    edge_toks = list(map(int, b" ".join(lines[1 : 1 + m]).split()))
-    adj: list[list[int]] = [[] for _ in range(n)]
-    rev: list[list[int]] = [[] for _ in range(n)]
+    trans = bytes.maketrans(b" \t\r", b",  ")
+    eb = b",".join(lines[1 : 1 + m])
+    s = "[" + eb.translate(trans).decode("ascii") + "]"
+    try:
+        edge_toks, end = _json.make_scanner(_JsonCtx())(s, 0)
+        if end != len(s):
+            edge_toks = list(map(int, b" ".join(lines[1 : 1 + m]).split()))
+    except (ValueError, StopIteration):
+        edge_toks = list(map(int, b" ".join(lines[1 : 1 + m]).split()))
+    adj = [[] for _ in range(n)]
+    rev = [[] for _ in range(n)]
     us_l = edge_toks[0::3]
     vs_l = edge_toks[1::3]
     w_sh = list(map(lshift, edge_toks[2::3], repeat(15)))
@@ -101,7 +112,7 @@ def solve(raw: bytes, n: int, m: int) -> bytes | None:
     deque(map(list.append, map(rev.__getitem__, vs_l), map(or_, w_sh, us_l)), 0)
     df = [INF] * n
     db = [INF] * n
-    cache: dict[bytes, bytes] = {}
+    cache = {}
     for line in uniq_lines:
         sb, tb = line.split()
         ans_i = _bidir_pair(adj, rev, int(sb), int(tb), df, db, INF)

@@ -1,12 +1,10 @@
-from _heapq import heappop, heappush
+from _heapq import heappop, heappush, heappushpop
 
 
 def solve(n, adj, qs, qt, srcs):
     INF = 1 << 75
-    pop = heappop
-    push = heappush
-    q = len(qs)
-    ans = ["0"] * q
+    pop, push, pushpop = heappop, heappush, heappushpop
+    ans = ["0"] * len(qs)
     by_s = {}
     for i, (s, t) in enumerate(zip(qs, qt)):
         if s != t:
@@ -16,66 +14,81 @@ def solve(n, adj, qs, qt, srcs):
             else:
                 lst.append(i)
 
-    d_arr = [INF] * n
+    d = [INF] * n
     touched = []
-    t_append = touched.append
+    ta = touched.append
     for s, qidxs in by_s.items():
         if not adj[s]:
             for idx in qidxs:
                 ans[idx] = "-1"
             continue
         touched.clear()
-        d_arr[s] = s
-        t_append(s)
-        heap = [s]
+        d[s] = s
+        ta(s)
+        heap = []
+        x = s
         if len(qidxs) == 1:
             tgt = qt[qidxs[0]]
-            while heap:
-                x = pop(heap)
+            while True:
                 u = x & 32767
-                if x != d_arr[u]:
-                    continue
-                if u == tgt:
+                if x == d[u]:
+                    if u == tgt:
+                        break
+                    pend = None
+                    for e in adj[u]:
+                        nx = x + e
+                        v = nx & 32767
+                        dv = d[v]
+                        if nx < dv:
+                            if dv == INF:
+                                ta(v)
+                            d[v] = nx
+                            if adj[v] or v == tgt:
+                                if pend is None:
+                                    pend = nx
+                                else:
+                                    push(heap, nx)
+                    if pend is not None:
+                        x = pushpop(heap, pend)
+                        continue
+                if not heap:
                     break
-                du = x - u
-                for e in adj[u]:
-                    nx = du + e
-                    v = e & 32767
-                    dv = d_arr[v]
-                    if nx < dv:
-                        if dv == INF:
-                            t_append(v)
-                        d_arr[v] = nx
-                        if adj[v] or v == tgt:
-                            push(heap, nx)
-            dv = d_arr[tgt]
+                x = pop(heap)
+            dv = d[tgt]
             ans[qidxs[0]] = "-1" if dv == INF else str(dv >> 15)
         else:
             tgts = {qt[idx] for idx in qidxs}
             rem = len(tgts)
-            while heap:
-                x = pop(heap)
+            while True:
                 u = x & 32767
-                if x != d_arr[u]:
-                    continue
-                if u in tgts:
-                    rem -= 1
-                    if rem == 0:
-                        break
-                du = x - u
-                for e in adj[u]:
-                    nx = du + e
-                    v = e & 32767
-                    dv = d_arr[v]
-                    if nx < dv:
-                        if dv == INF:
-                            t_append(v)
-                        d_arr[v] = nx
-                        if adj[v] or v in tgts:
-                            push(heap, nx)
+                if x == d[u]:
+                    if u in tgts:
+                        rem -= 1
+                        if rem == 0:
+                            break
+                    pend = None
+                    for e in adj[u]:
+                        nx = x + e
+                        v = nx & 32767
+                        dv = d[v]
+                        if nx < dv:
+                            if dv == INF:
+                                ta(v)
+                            d[v] = nx
+                            if adj[v] or v in tgts:
+                                if pend is None:
+                                    pend = nx
+                                else:
+                                    push(heap, nx)
+                    if pend is not None:
+                        x = pushpop(heap, pend)
+                        continue
+                if not heap:
+                    break
+                x = pop(heap)
             for idx in qidxs:
-                dv = d_arr[qt[idx]]
+                dv = d[qt[idx]]
                 ans[idx] = "-1" if dv == INF else str(dv >> 15)
         for v in touched:
-            d_arr[v] = INF
+            d[v] = INF
     return ("\n".join(ans) + "\n").encode()
